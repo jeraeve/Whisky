@@ -32,10 +32,10 @@ public class WhiskyWineInstaller {
     /// URL to the installed `wine` `bin` directory
     public static let binFolder: URL = libraryFolder.appending(path: "Wine").appending(path: "bin")
 
-    /// The original server (data.getwhisky.app) no longer hosts WhiskyWine, so use the
-    /// Internet Archive's copy of the final release (2.5.0)
+    /// The original server (data.getwhisky.app) no longer hosts WhiskyWine, so use this
+    /// fork's copy of the final release (2.5.0)
     public static let downloadURL = URL(
-        string: "https://web.archive.org/web/20250824114303id_/https://data.getwhisky.app/Wine/Libraries.tar.gz"
+        string: "https://github.com/jeraeve/Whisky/releases/download/whiskywine-2.5.0/WhiskyWine-2.5.0.tar.gz"
     )
     private static let downloadSHA256 = "3283b80fb7ec7b105529a9a3fcd2628685e2c7ea6492536f123e758f79c4c077"
 
