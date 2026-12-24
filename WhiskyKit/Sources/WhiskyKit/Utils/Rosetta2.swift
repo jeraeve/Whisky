@@ -22,7 +22,16 @@ import os.log
 public class Rosetta2 {
     private static let rosetta2RuntimeBin = "/Library/Apple/usr/libexec/oah/libRosettaRuntime"
 
+    /// Whether the Mac itself is Apple Silicon, even when this process is running translated
+    public static let isAppleSilicon: Bool = {
+        var value: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        return sysctlbyname("hw.optional.arm64", &value, &size, nil, 0) == 0 && value == 1
+    }()
+
+    /// Always `true` on Intel, where Wine runs natively and Rosetta isn't needed
     public static let isRosettaInstalled: Bool = {
+        guard isAppleSilicon else { return true }
         return FileManager.default.fileExists(atPath: rosetta2RuntimeBin)
     }()
 

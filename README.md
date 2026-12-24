@@ -34,8 +34,16 @@ Translated on [Crowdin](https://crowdin.com/project/whisky).
 ---
 
 ## System Requirements
-- CPU: Apple Silicon (M-series chips)
+- CPU: Apple Silicon (M-series chips) or Intel
 - OS: macOS Sonoma 14.0 or later
+
+On Intel Macs, DirectX 9-11 games run through DXVK, which is on by default there. DirectX 12 games won't run, because
+Apple's D3DMetal only supports Apple Silicon.
+
+## Building the installer
+
+`scripts/build-installer.sh` builds a universal `dist/Whisky-<version>-universal.pkg`. It only needs the Xcode Command Line
+Tools. The result is unsigned unless you set `APP_IDENTITY` and `PKG_IDENTITY` to your Developer ID certificates.
 
 ## Homebrew
 

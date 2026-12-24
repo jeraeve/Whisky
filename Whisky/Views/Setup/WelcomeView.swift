@@ -49,9 +49,11 @@ struct WelcomeView: View {
             .padding(.horizontal)
             Spacer()
             Form {
-                InstallStatusView(isInstalled: $rosettaInstalled,
-                                  shouldCheckInstallStatus: $shouldCheckInstallStatus,
-                                  name: "Rosetta")
+                if Rosetta2.isAppleSilicon {
+                    InstallStatusView(isInstalled: $rosettaInstalled,
+                                      shouldCheckInstallStatus: $shouldCheckInstallStatus,
+                                      name: "Rosetta")
+                }
                 InstallStatusView(isInstalled: $whiskyWineInstalled,
                                   shouldCheckInstallStatus: $shouldCheckInstallStatus,
                                   showUninstall: true,

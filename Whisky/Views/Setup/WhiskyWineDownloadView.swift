@@ -27,6 +27,7 @@ struct WhiskyWineDownloadView: View {
     @State private var downloadTask: URLSessionDownloadTask?
     @State private var observation: NSKeyValueObservation?
     @State private var startTime: Date?
+    @State private var failed: Bool = false
     @Binding var tarLocation: URL
     @Binding var path: [SetupStage]
     var body: some View {
@@ -58,42 +59,69 @@ struct WhiskyWineDownloadView: View {
                     }
                 }
                 .padding(.horizontal)
+                if failed {
+                    Text("setup.whiskywine.fail")
+                        .font(.subheadline)
+                    HStack {
+                        Button("setup.quit") {
+                            exit(0)
+                        }
+                        .keyboardShortcut(.cancelAction)
+                        Button("setup.retry") {
+                            download()
+                        }
+                        .keyboardShortcut(.defaultAction)
+                    }
+                }
                 Spacer()
             }
             Spacer()
         }
         .frame(width: 400, height: 200)
         .onAppear {
-            Task {
-                if let url: URL = URL(string: "https://data.getwhisky.app/Wine/Libraries.tar.gz") {
-                    downloadTask = URLSession(configuration: .ephemeral).downloadTask(with: url) { url, _, _ in
-                        Task.detached {
-                            await MainActor.run {
-                                if let url = url {
-                                    tarLocation = url
-                                    proceed()
-                                }
-                            }
-                        }
+            download()
+        }
+    }
+
+    func download() {
+        failed = false
+        if let url = WhiskyWineInstaller.downloadURL {
+            downloadTask = URLSession(configuration: .ephemeral).downloadTask(with: url) { url, response, _ in
+                // The downloaded file is deleted once this handler returns, so move it first
+                var archive: URL?
+                if let url = url, (response as? HTTPURLResponse)?.statusCode == 200 {
+                    let destination = FileManager.default.temporaryDirectory
+                        .appending(path: "WhiskyWine-\(UUID().uuidString).tar.gz")
+                    if (try? FileManager.default.moveItem(at: url, to: destination)) != nil {
+                        archive = destination
                     }
-                    observation = downloadTask?.observe(\.countOfBytesReceived) { task, _ in
-                        Task {
-                            await MainActor.run {
-                                let currentTime = Date()
-                                let elapsedTime = currentTime.timeIntervalSince(startTime ?? currentTime)
-                                if completedBytes > 0 {
-                                    downloadSpeed = Double(completedBytes) / elapsedTime
-                                }
-                                totalBytes = task.countOfBytesExpectedToReceive
-                                completedBytes = task.countOfBytesReceived
-                                fractionProgress = Double(completedBytes) / Double(totalBytes)
-                            }
-                        }
+                }
+                let result = archive
+                Task { @MainActor in
+                    if let result = result {
+                        tarLocation = result
+                        proceed()
+                    } else {
+                        failed = true
                     }
-                    startTime = Date()
-                    downloadTask?.resume()
                 }
             }
+            observation = downloadTask?.observe(\.countOfBytesReceived) { task, _ in
+                Task {
+                    await MainActor.run {
+                        let currentTime = Date()
+                        let elapsedTime = currentTime.timeIntervalSince(startTime ?? currentTime)
+                        if completedBytes > 0 {
+                            downloadSpeed = Double(completedBytes) / elapsedTime
+                        }
+                        totalBytes = task.countOfBytesExpectedToReceive
+                        completedBytes = task.countOfBytesReceived
+                        fractionProgress = totalBytes > 0 ? Double(completedBytes) / Double(totalBytes) : 0
+                    }
+                }
+            }
+            startTime = Date()
+            downloadTask?.resume()
         }
     }
 
@@ -106,7 +134,8 @@ struct WhiskyWineDownloadView: View {
 
     func shouldShowEstimate() -> Bool {
         let elapsedTime = Date().timeIntervalSince(startTime ?? Date())
-        return Int(elapsedTime.rounded()) > 5 && completedBytes != 0
+        // DateComponentsFormatter throws on infinity, so wait until there is a speed to divide by
+        return Int(elapsedTime.rounded()) > 5 && completedBytes != 0 && downloadSpeed > 0
     }
 
     func formatRemainingTime(remainingBytes: Int64) -> String {

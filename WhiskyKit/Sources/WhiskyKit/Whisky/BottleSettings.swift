@@ -129,7 +129,10 @@ public enum DXVKHUD: Codable, Equatable {
 }
 
 public struct BottleDXVKConfig: Codable, Equatable {
-    var dxvk: Bool = false
+    /// D3DMetal only supports Apple Silicon, so Intel Macs default to DXVK
+    static let defaultDXVK = !Rosetta2.isAppleSilicon
+
+    var dxvk: Bool = Self.defaultDXVK
     var dxvkAsync: Bool = true
     var dxvkHud: DXVKHUD = .off
 
@@ -137,7 +140,7 @@ public struct BottleDXVKConfig: Codable, Equatable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.dxvk = try container.decodeIfPresent(Bool.self, forKey: .dxvk) ?? false
+        self.dxvk = try container.decodeIfPresent(Bool.self, forKey: .dxvk) ?? Self.defaultDXVK
         self.dxvkAsync = try container.decodeIfPresent(Bool.self, forKey: .dxvkAsync) ?? true
         self.dxvkHud = try container.decodeIfPresent(DXVKHUD.self, forKey: .dxvkHud) ?? .off
     }

@@ -17,6 +17,7 @@
 //
 
 import Foundation
+import CryptoKit
 import SemanticVersion
 
 public class WhiskyWineInstaller {
@@ -31,12 +32,38 @@ public class WhiskyWineInstaller {
     /// URL to the installed `wine` `bin` directory
     public static let binFolder: URL = libraryFolder.appending(path: "Wine").appending(path: "bin")
 
+    /// The original server (data.getwhisky.app) no longer hosts WhiskyWine, so use the
+    /// Internet Archive's copy of the final release (2.5.0)
+    public static let downloadURL = URL(
+        string: "https://web.archive.org/web/20250824114303id_/https://data.getwhisky.app/Wine/Libraries.tar.gz"
+    )
+    private static let downloadSHA256 = "3283b80fb7ec7b105529a9a3fcd2628685e2c7ea6492536f123e758f79c4c077"
+
     public static func isWhiskyWineInstalled() -> Bool {
         return whiskyWineVersion() != nil
     }
 
-    public static func install(from: URL) {
+    /// Whether the file is the exact WhiskyWine archive this version of Whisky expects
+    static func isValidArchive(_ url: URL) throws -> Bool {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+
+        var hasher = SHA256()
+        while let data = try handle.read(upToCount: 1 << 20), !data.isEmpty {
+            hasher.update(data: data)
+        }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined() == downloadSHA256
+    }
+
+    @discardableResult
+    public static func install(from: URL) -> Bool {
         do {
+            // Check before touching any existing install
+            guard try isValidArchive(from) else {
+                print("Failed to install WhiskyWine: checksum mismatch")
+                return false
+            }
+
             if !FileManager.default.fileExists(atPath: applicationFolder.path) {
                 try FileManager.default.createDirectory(at: applicationFolder, withIntermediateDirectories: true)
             } else {
@@ -47,8 +74,10 @@ public class WhiskyWineInstaller {
 
             try Tar.untar(tarBall: from, toURL: applicationFolder)
             try FileManager.default.removeItem(at: from)
+            return true
         } catch {
             print("Failed to install WhiskyWine: \(error)")
+            return false
         }
     }
 
